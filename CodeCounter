@@ -1,217 +1,146 @@
-#include <filesystem>
-#include <fstream>
 #include <iostream>
+#include <filesystem>
 #include <string>
+#include <fstream>
 
 using namespace std;
-namespace fs = std::filesystem;
+namespace f = filesystem;
 
-unsigned int codeLines = 0;
-unsigned int commentLines = 0;
-unsigned int functionCount = 0;
-unsigned int classCount = 0;
-unsigned int todoCount = 0;
 
-string biggestFile = "";
-string smallestFile = "";
+int codeline = 0;
+int coomentline = 0;
+int fuc = 0;
+int classs = 0;
+int todo = 0;
 
-long long biggestLines = 0;
-long long smallestLines = -1;
+string bigfileName = "";
+string smallfileName = "";
 
-bool isCppFile(const string& path)
+
+int bigfile = 0;
+int smallfile = 0;
+
+
+
+bool checkCppfile(f::path file)
 {
-    string ext = fs::path(path).extension().string();
 
-    return ext == ".cpp" ||
-        ext == ".hpp" ||
-        ext == ".h";
+    string filetype = file.extension().string();
+    
+    return filetype == ".cpp" || filetype == ".h" || filetype == ".hpp";
+
 }
 
-bool contains(const string& s, const string& x)
+
+void fileCount(f::path file)
 {
-    return s.find(x) != string::npos;
-}
-
-string trimLeft(string s)
-{
-    while (!s.empty() && (s[0] == ' ' || s[0] == '\t'))
-        s.erase(0, 1);
-
-    return s;
-}
-
-bool looksFunction(const string& s)
-{
-    if (!contains(s, "(") || !contains(s, ")"))
-        return false;
-
-    if (contains(s, "if(") || contains(s, "if "))
-        return false;
-
-    if (contains(s, "for(") || contains(s, "for "))
-        return false;
-
-    if (contains(s, "while(") || contains(s, "while "))
-        return false;
-
-    if (contains(s, "switch(") || contains(s, "switch "))
-        return false;
-
-    if (contains(s, "catch(") || contains(s, "catch "))
-        return false;
-
-    if (contains(s, "="))
-        return false;
-
-    return true;
-}
-
-void Fileanalyze(const fs::path& path)
-{
-    ifstream file(path);
-
-    if (!file.is_open())
-        return;
+    ifstream input(file);
 
     string line;
-    bool inBlockComment = false;
+    int curline = 0;
 
-    long long fileLines = 0;
 
-    while (getline(file, line))
+
+    while (getline(input, line))
     {
-        string s = trimLeft(line);
-
-        if (s.empty())
-            continue;
-
-        bool isCommentLine = false;
-
-        if (inBlockComment)
+        if (line.empty())
         {
-            isCommentLine = true;
-
-            if (contains(s, "TODO") || contains(s, "todo"))
-                todoCount++;
-
-            if (contains(s, "*/"))
-                inBlockComment = false;
-        }
-        else if (s.rfind("//", 0) == 0)
-        {
-            isCommentLine = true;
-
-            if (contains(s, "TODO") || contains(s, "todo"))
-                todoCount++;
-        }
-        else if (contains(s, "/*"))
-        {
-            isCommentLine = true;
-
-            if (contains(s, "TODO") || contains(s, "todo"))
-                todoCount++;
-
-            if (!contains(s, "*/"))
-                inBlockComment = true;
-        }
-
-        if (isCommentLine)
-        {
-            commentLines++;
             continue;
         }
 
-        codeLines++;
-        fileLines++;
+        curline++;
 
-        size_t pos = s.find("//");
-
-        if (pos != string::npos)
+        if (line.find("//") != string::npos)
         {
-            commentLines++;
+            coomentline++;
 
-            string commentPart = s.substr(pos);
 
-            if (contains(commentPart, "TODO") || contains(commentPart, "todo"))
-                todoCount++;
+            if (line.find("todo") != string::npos || line.find("TODO") != string::npos)
+            {
+                todo++;
+            }
+        }
+        else
+        {
+            codeline++;
         }
 
-        if (contains(s, "/*"))
+        if (line.find("class ") != string::npos)
         {
-            commentLines++;
-
-            if (contains(s, "TODO") || contains(s, "todo"))
-                todoCount++;
+            classs++;
         }
 
-        if (s.rfind("class ", 0) == 0 ||
-            s.rfind("struct ", 0) == 0)
+        if (line.find("(") != string::npos && line.find(")") != string::npos && line.find("{") != string::npos)
         {
-            classCount++;
+            fuc++;
         }
-
-        if (looksFunction(s))
-            functionCount++;
     }
 
-    if (fileLines > biggestLines)
+
+    if (curline > bigfile)
     {
-        biggestLines = fileLines;
-        biggestFile = path.string();
+        bigfile = curline;
+        bigfileName = file.string();
     }
 
-    if (smallestLines == -1 || fileLines < smallestLines)
+    if (smallfile == 0 || curline < smallfile)
     {
-        smallestLines = fileLines;
-        smallestFile = path.string();
+        smallfile = curline;
+        smallfileName = file.string();
     }
+
 }
 
-void ProjectHandler(const string& root)
+void foldertype(string folder)
 {
-    try
+
+    for (auto file : f::recursive_directory_iterator(folder))
     {
-        for (const auto& entry : fs::recursive_directory_iterator(root))
+        if (!file.is_regular_file())
         {
-            if (!entry.is_regular_file())
-                continue;
-
-            string p = entry.path().string();
-
-            if (!isCppFile(p))
-                continue;
-
-            Fileanalyze(entry.path());
+            continue;
         }
-    }
-    catch (...)
-    {
-        cout << "wrong path\n";
+
+        if (!checkCppfile(file.path()))
+        {
+            continue;
+        }
+
+        fileCount(file.path());
     }
 }
+
+void PrintResult()
+{
+    cout << "Result :" << endl;
+
+    cout << "Code Line = " << codeline << endl;
+    cout << "Commant = " << coomentline << endl;
+    cout << "Functions = " << fuc << endl;
+    cout << "Class = " << classs << endl;
+    cout << "todo = " << todo << endl;
+
+    cout << endl;
+    cout << "Big File : " << bigfileName << " Count = \n" << bigfile << endl;
+
+    cout << endl;
+    cout << "Small File : " << smallfileName << " Count = \n" << smallfile << endl;
+}
+
 
 int main()
 {
-    string path;
+    
+    string folder;
 
-    cout << "project path: ";
-    getline(cin, path);
+    cout << "choose the path : " << endl;
+    getline(cin, folder);
 
-    ProjectHandler(path);
+    
 
-    cout << "\nresult\n\n";
+    foldertype(folder);
+    PrintResult();
 
-    cout << "Code lines    : " << codeLines << "\n";
-    cout << "Comment lines : " << commentLines << "\n";
-    cout << "Functions     : " << functionCount << "\n";
-    cout << "Classes       : " << classCount << "\n";
-    cout << "TODOs         : " << todoCount << "\n";
 
-    cout << "\nBiggest file:\n";
-    cout << biggestFile << " (" << biggestLines << ")\n";
-
-    cout << "\nSmallest file:\n";
-    cout << smallestFile << " (" << smallestLines << ")\n";
-
-    return 0;
 }
+
